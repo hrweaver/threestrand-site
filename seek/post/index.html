@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scores picture · Threestrand</title>
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" type="image/png" sizes="32x32" href="/assets/brand/favicon-32.png">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/site.css">
+<style>
+main { max-width: 560px; margin: 0 auto; padding: 24px 16px 60px; }
+h1 { font-size: 1.6rem; margin-bottom: 14px; }
+canvas { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 12px; display: block; }
+.row { display: flex; gap: 10px; margin: 14px 0; flex-wrap: wrap; }
+button { font: inherit; font-weight: 600; padding: 12px 18px; border-radius: 12px; border: 1px solid var(--line); background: #fff; color: var(--ink); cursor: pointer; }
+button[aria-pressed=true] { background: var(--peri-wash); border-color: var(--peri); }
+button.main { background: var(--ink); color: #fff; border-color: var(--ink); }
+textarea { width: 100%; font: inherit; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: #fff; color: var(--ink); }
+</style>
+</head>
+<body>
+<main>
+<h1>Scores picture</h1>
+<div class="row"><button id="bt" aria-pressed="true">Today</button><button id="ba" aria-pressed="false">All weekend</button></div>
+<canvas id="c" width="1080" height="1350" role="img" aria-label="The scores as a picture"></canvas>
+<div class="row"><button class="main" id="save">Save or share</button><button id="copy">Copy caption</button></div>
+<label for="cap">Caption</label>
+<textarea id="cap" rows="5"></textarea>
+<p class="muted" id="say" role="status"></p>
+</main>
+<script type="module">
+import { scores, short, when } from "../scores.js";
+const $ = id => document.getElementById(id), c = $("c"), x = c.getContext("2d");
+let s = null, which = "today";
+const img = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
+const F = (w, n) => `${w} ${n}px "Plus Jakarta Sans", system-ui, sans-serif`;
+const fit = (t, max) => { if (x.measureText(t).width <= max) return t; while (t && x.measureText(t + "…").width > max) t = t.slice(0, -1); return t.trim() + "…"; };
+const [box, three] = await Promise.all([img("../typebox.svg"), img("/assets/brand/threestrand-lockup-horizontal-light.svg"), document.fonts.load(F(700, 60)), document.fonts.load(F(500, 30))]);
+const put = (i, px, y, h, right) => { const w = h * i.width / i.height; x.drawImage(i, right ? px - w : px, y, w, h); };
+function draw() {
+  const rows = s[which], w = when(s.updated || Date.now());
+  x.fillStyle = "#F7F2E9"; x.fillRect(0, 0, 1080, 1350);
+  x.textBaseline = "alphabetic"; x.textAlign = "left"; x.fillStyle = "#1C1A18";
+  x.font = F(700, 74); x.fillText("Fastest typists", 70, 142);
+  x.font = F(500, 34); x.fillStyle = "#4B4541"; x.fillText(which === "today" ? `${w.day} at SEEK` : "All weekend at SEEK", 70, 198);
+  x.fillStyle = "#fff"; x.strokeStyle = "#E3DACB"; x.lineWidth = 2; x.beginPath(); x.roundRect(60, 238, 960, 930, 32); x.fill(); x.stroke();
+  if (!rows.length) { x.textAlign = "center"; x.fillStyle = "#7D7569"; x.font = F(500, 36); x.fillText("No scores yet.", 540, 700); }
+  rows.forEach((r, i) => {
+    const y = 254 + i * 90, mid = y + 45;
+    if (i) { x.fillStyle = "#E3DACB"; x.fillRect(92, y, 896, 2); }
+    x.textAlign = "right"; x.fillStyle = "#7D7569"; x.font = F(500, 32); x.fillText(i + 1, 134, mid + 12);
+    x.fillStyle = i ? "#1C1A18" : "#3C4DB3"; x.font = F(700, 46); x.fillText(r.w, 910, mid + 16);
+    x.textAlign = "left"; x.font = F(500, 24); x.fillStyle = "#7D7569"; x.fillText("wpm", 920, mid + 15);
+    x.fillStyle = "#1C1A18"; x.font = F(700, 38); const n = fit(r.n, 260); x.fillText(n, 164, mid + 13);
+    const at = 164 + x.measureText(n).width + 20; x.font = F(500, 28); x.fillStyle = "#7D7569"; if (r.s) x.fillText(fit(short(r.s), 800 - at), at, mid + 12);
+  });
+  x.fillStyle = "#1C1A18"; x.textAlign = "center"; x.font = F(600, 34); x.fillText("Come beat them at booth 1325", 540, 1226);
+  put(box, 70, 1260, 52); put(three, 1010, 1264, 46, true);
+  const t = rows[0], from = t && t.s ? ` from ${/^University/.test(t.s) ? "the " : ""}${t.s}` : "";
+  $("cap").value = !t ? "" : which === "today"
+    ? `Fastest typists at SEEK for ${w.day.split(",")[0]}. ${t.n}${from} is on top with ${t.w} words a minute. Think you can beat that? Come find us at booth 1325.\n\nAll the scores are at getthreestrand.com/seek`
+    : `Here are the fastest typists at SEEK. ${t.n}${from} is on top with ${t.w} words a minute. Nice work, everybody.\n\nAll the scores are at getthreestrand.com/seek`;
+}
+function pick(w) { which = w; $("bt").setAttribute("aria-pressed", w === "today"); $("ba").setAttribute("aria-pressed", w === "all"); draw(); }
+$("bt").onclick = () => pick("today"); $("ba").onclick = () => pick("all");
+$("copy").onclick = async () => { await navigator.clipboard.writeText($("cap").value); $("say").textContent = "Copied."; };
+$("save").onclick = () => c.toBlob(async b => {
+  const f = new File([b], "scores.png", { type: "image/png" });
+  if (navigator.canShare && navigator.canShare({ files: [f] }) && matchMedia("(pointer: coarse)").matches) { try { await navigator.share({ files: [f] }); } catch (e) {} return; }
+  const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = "scores.png"; a.click(); $("say").textContent = "Saved.";
+}, "image/png");
+try { s = await scores(); pick("today"); } catch (e) { $("say").textContent = "The scores didn't load. Try again in a minute."; }
+</script>
+</body>
+</html>
